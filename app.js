@@ -297,6 +297,7 @@ let OPENED = new Set();
 function stOf(t, gi, ii, it) {
   const k = tkey(t.id, gi, ii);
   if (k in TS) return TS[k];
+  if (it.miss) return "s";   // 老师没讲：按「不用看」处理，单独计数
   if (it.sk) return "s";
   if (it.d) return "d";
   return "";
@@ -304,10 +305,16 @@ function stOf(t, gi, ii, it) {
 
 function trackStats(t) {
   let doneCnt = 0, needCnt = 0, skipCnt = 0, doneM = 0, needM = 0, skipM = 0, allCnt = 0;
+  let missCnt = 0, missM = 0;
   t.groups.forEach((g, gi) => g.items.forEach((it, ii) => {
     allCnt++;
     const s = stOf(t, gi, ii, it);
-    if (s === "s") { skipCnt++; skipM += it.m || 0; return; }
+    if (s === "s") {
+      /* 老师没讲的和自己暂不学的分开记，界面上分别显示 */
+      if (it.miss) { missCnt++; missM += it.m || 0; }
+      else { skipCnt++; skipM += it.m || 0; }
+      return;
+    }
     needCnt++;
     needM += it.m || 0;
     if (s === "d") { doneCnt++; doneM += it.m || 0; }
@@ -319,6 +326,7 @@ function trackStats(t) {
   const days = Math.max(1, daysBetween(TODAY_STR, t.due) + 1);
   return {
     doneCnt, needCnt, skipCnt, allCnt, doneM, needM, skipM, pct, byCount, days, est,
+    missCnt, missM,
     leftM: Math.max(0, needM - doneM),
     leftCnt: Math.max(0, needCnt - doneCnt)
   };
@@ -332,7 +340,7 @@ function trackHTML(t) {
   // 进度条按「节数」画：绿=已看，黄=暂不学，剩下灰=未看
   const allC = s.allCnt || 1;
   const gw = (s.doneCnt / allC) * 100;
-  const yw = (s.skipCnt / allC) * 100;
+  const yw = ((s.skipCnt + s.missCnt) / allC) * 100;
 
   /* 时长文本：有真实时长的直接给，智慧树这类按每节均值估算的加「约」 */
   const useEst = s.needM === 0 && s.est > 0;
@@ -347,12 +355,20 @@ function trackHTML(t) {
     ? `${daysBetween(TODAY_STR, t.start)} 天后开始`
     : `剩 ${s.days} 天 · ${perDay}`;
 
+  const missTxt = s.missCnt
+    ? `　老师没讲 ${s.missCnt} 节${s.missM >= 1 || useEst ? " " + T(s.missCnt, s.missM) : ""}`
+    : "";
   const skipTxt = s.skipCnt
-    ? `　跳过 ${s.skipCnt} 节${s.skipM >= 1 || useEst ? " " + T(s.skipCnt, s.skipM) : ""}`
+    ? `　暂不学 ${s.skipCnt} 节${s.skipM >= 1 || useEst ? " " + T(s.skipCnt, s.skipM) : ""}`
     : "";
 
-  const info = `<div>共 ${T(s.needCnt, s.needM)}　已看 ${T(s.doneCnt, s.doneM)}　待学 ${T(s.leftCnt, s.leftM)}${skipTxt}</div>
+  const info = `<div>共 ${T(s.needCnt, s.needM)}　已看 ${T(s.doneCnt, s.doneM)}　待学 ${T(s.leftCnt, s.leftM)}${missTxt}${skipTxt}</div>
     <div class="tk2">${tail}</div>`;
+  /* 老师没讲的直接划掉、标「没讲」；老师讲得比网课深的标「配课件」 */
+  const hasMark = s.missCnt > 0 || t.groups.some(g => g.items.some(it => it.deep));
+  const note = hasMark
+    ? `<div class="tknote">划线＝老师课上没讲，不用看　·　「配课件看」＝这块老师讲得比网课深，看完网课要回雨课堂 PPT 过例题</div>`
+    : "";
 
   /* 默认只展开「第一个还有没看的」那一章，其余折叠 */
   let firstOpen = 0;
@@ -367,11 +383,17 @@ function trackHTML(t) {
     const gs = g.items.filter((it, ii) => stOf(t, gi, ii, it) === "s").length;
     const rows = g.items.map((it, ii) => {
       const st = stOf(t, gi, ii, it);
-      const cls = st === "d" ? "done" : st === "s" ? "skip" : "";
-      const mk = st === "d" ? "✓" : st === "s" ? "⏸" : "";
-      return `<div class="ti ${cls}" data-k="${tkey(t.id, gi, ii)}">
+      const cls = (st === "d" ? "done" : st === "s" ? "skip" : "")
+        + (it.miss ? " miss" : "") + (it.deep ? " deep" : "");
+      const mk = it.miss ? "✕" : st === "d" ? "✓" : st === "s" ? "⏸" : "";
+      const badge = it.miss
+        ? `<span class="tb tbm" title="老师课上没讲这一章，直接跳过">没讲</span>`
+        : it.deep
+          ? `<span class="tb tbd" title="老师讲得比网课深，看完网课要回雨课堂 PPT 过例题">配课件看</span>`
+          : "";
+      return `<div class="ti${cls}" data-k="${tkey(t.id, gi, ii)}">
         <span class="mk">${mk}</span>
-        <span class="tin">${it.n}</span>
+        <span class="tin">${it.n}${badge}</span>
         ${it.m ? `<span class="tim">${Math.round(it.m)}′</span>` : ""}
         <span class="tsk" data-k="${tkey(t.id, gi, ii)}" role="button" aria-label="暂不学">⏸</span>
       </div>`;
@@ -395,6 +417,7 @@ function trackHTML(t) {
     </div>
     <div class="tkbar"><i class="g" style="width:${gw}%"></i><i class="y" style="width:${yw}%"></i></div>
     <div class="tkinfo">${info}</div>
+    ${note}
     <button class="tkmore" data-tk="${t.id}">${OPENED.has(t.id) ? "收起清单" : "展开清单"}</button>
     <div class="tkbody" id="tkb-${t.id}"${OPENED.has(t.id) ? "" : " hidden"}>${body}</div>
   </div>`;
