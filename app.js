@@ -334,7 +334,7 @@ function trackStats(t) {
 
 const hm = m => (m >= 60 ? Math.floor(m / 60) + "h" + (Math.round(m % 60) ? Math.round(m % 60) + "m" : "") : Math.round(m) + "m");
 
-function trackHTML(t) {
+function trackHTML(t, showNote) {
   const s = trackStats(t);
   const pct = Math.round(s.pct * 100);
   // 进度条按「节数」画：绿=已看，黄=暂不学，剩下灰=未看
@@ -364,10 +364,10 @@ function trackHTML(t) {
 
   const info = `<div>共 ${T(s.needCnt, s.needM)}　已看 ${T(s.doneCnt, s.doneM)}　待学 ${T(s.leftCnt, s.leftM)}${missTxt}${skipTxt}</div>
     <div class="tk2">${tail}</div>`;
-  /* 老师没讲的直接划掉、标「没讲」；老师讲得比网课深的标「配课件」 */
-  const hasMark = s.missCnt > 0 || t.groups.some(g => g.items.some(it => it.deep));
+  /* 老师没讲的直接划掉、标「没讲」；老师讲得比网课深的标「配课件」（图例只在同一科第一张卡下出现一次） */
+  const hasMark = showNote && (s.missCnt > 0 || t.groups.some(g => g.items.some(it => it.deep)));
   const note = hasMark
-    ? `<div class="tknote">划线＝老师课上没讲，不用看　·　「配课件看」＝这块老师讲得比网课深，看完网课要回雨课堂 PPT 过例题</div>`
+    ? `<div class="tknote">划线「没讲」＝课上没讲，直接跳过　·　蓝标「配课件」＝老师讲得比网课深，看完要回雨课堂 PPT</div>`
     : "";
 
   /* 默认只展开「第一个还有没看的」那一章，其余折叠 */
@@ -389,7 +389,7 @@ function trackHTML(t) {
       const badge = it.miss
         ? `<span class="tb tbm" title="老师课上没讲这一章，直接跳过">没讲</span>`
         : it.deep
-          ? `<span class="tb tbd" title="老师讲得比网课深，看完网课要回雨课堂 PPT 过例题">配课件看</span>`
+          ? `<span class="tb tbd" title="老师讲得比网课深，看完网课要回雨课堂 PPT 过例题">配课件</span>`
           : "";
       return `<div class="ti${cls}" data-k="${tkey(t.id, gi, ii)}">
         <span class="mk">${mk}</span>
@@ -478,7 +478,7 @@ function renderSubjects() {
         <span class="df">${s.diff} · ${s.days} 天</span>
       </div>
       ${agg ? `<div class="sum">${tks.length} 套网课合计 ${agg.est ? "约 " : ""}${hm(agg.need)}　已看 ${hm(agg.done)}　待学 ${hm(agg.left)}</div>` : ""}
-      ${tks.length ? `<div class="tkwrap">${tks.map(trackHTML).join("")}</div>` : ""}
+      ${tks.length ? `<div class="tkwrap">${tks.map((t, i) => trackHTML(t, i === 0)).join("")}</div>` : ""}
       <div class="why">${s.why}</div>
       ${s.res ? `<div class="res">${s.res}</div>` : ""}
       <div class="row">

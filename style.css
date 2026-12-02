@@ -484,9 +484,9 @@ nav button.on { color: var(--green); font-weight: 600; }
 }
 .tsk:active { background: #EDE9DF; color: var(--ink); }
 
-/* 已看 */
-.ti.done .tin { color: var(--mute); text-decoration: line-through; text-decoration-color: #C9C5BA; }
-.ti.done .mk { color: var(--ok); font-weight: 700; }
+/* 老师讲得比网课深：名字不改粗细，只加一枚很小的蓝角标 */
+.ti.deep .mk { color: #4A6B92; }
+.ti.deep .tin { color: var(--ink); font-weight: 400; }
 
 /* 暂不学 */
 .ti.skip { background: #FBF7EC; }
@@ -494,33 +494,42 @@ nav button.on { color: var(--green); font-weight: 600; }
 .ti.skip .mk { color: #C9A227; }
 .ti.skip .tsk { color: #C9A227; }
 
-/* 老师没讲：整行划掉 + 「没讲」角标 */
-.ti.miss { background: #FAF9F5; }
+/* 老师没讲：同字号、浅灰、细划线，绝不放大加粗 */
+.ti.miss { background: none; }
 .ti.miss .tin {
-  color: #A9A296;
+  color: #A8A294; font-weight: 400;
   text-decoration: line-through;
-  text-decoration-thickness: 1.5px;
-  text-decoration-color: #C6C1B4;
+  text-decoration-thickness: 1px;
+  text-decoration-color: #C9C3B4;
 }
-.ti.miss .mk { color: #B4A99C; }
-.ti.miss .tim { color: #C2BCAE; text-decoration: line-through; }
+.ti.miss .mk { color: #BEB8AB; font-size: 9px; }
+.ti.miss .tim { color: #C8C2B4; text-decoration: line-through; text-decoration-color: #D3CDBF; }
 
-/* 老师讲得比网课深：加粗 + 「配课件」角标 */
-.ti.deep .tin { color: var(--ink); font-weight: 600; }
-.ti.deep .mk { color: #33507A; }
+/* 已看：灰字 + 细划线（放在最后，任何状态都不能盖掉它） */
+.ti.done .tin {
+  color: #8F8A7C; font-weight: 400;
+  text-decoration: line-through;
+  text-decoration-thickness: 1px;
+  text-decoration-color: #B7B1A2;
+}
+.ti.done .tim { color: #BDB7A8; text-decoration: line-through; text-decoration-color: #CFC9BA; }
+.ti.done .mk { color: var(--ok); font-weight: 700; }
+.ti.done .tb { opacity: .55; }
 
+/* 「没讲 / 配课件看」小角标：一律 9px，轻到不抢视线 */
 .tb {
-  display: inline-block; margin-left: 6px; padding: 0 5px;
-  border-radius: 4px; font-size: 10px; line-height: 15px;
-  font-weight: 400; vertical-align: 1px; white-space: nowrap;
+  display: inline-block; margin-left: 4px; padding: 0 3px;
+  border-radius: 3px; font-size: 9px; line-height: 13px;
+  font-weight: 400; letter-spacing: .02em;
+  vertical-align: 1px; white-space: nowrap;
 }
-.tbm { background: #EBE8E0; color: #8A8578; }
-.tbd { background: #E6EDF6; color: #33507A; }
+.tbm { background: #F0EEE6; color: #9A9384; }
+.tbd { background: #EDF2F8; color: #4A6B92; }
 
 .tknote {
-  font-size: 11px; line-height: 1.5; color: #8A8578;
-  background: #F7F5EF; border-radius: 6px;
-  padding: 5px 8px; margin: 6px 0 2px;
+  font-size: 10.5px; line-height: 1.45; color: #9A9488;
+  background: #F8F6F0; border-radius: 5px;
+  padding: 4px 7px; margin: 6px 0 2px;
 }
 
 /* ---------- 阶段副标题 ---------- */
