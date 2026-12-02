@@ -26,7 +26,7 @@ const setDone = (d, arr) => localStorage.setItem(storeKey(d), JSON.stringify(arr
 
 /* ---------- 倒计时 ---------- */
 function renderCounters() {
-  const c6 = daysBetween(TODAY_STR, CONFIG.cet6.slice(0, 10));
+  const ck = daysBetween(TODAY_STR, CONFIG.keyExam);
   /* 「期末首场」= 考试表里第一场还没考的（材料 12/16 的线上窗口也算一场） */
   const upcoming = EXAMS.filter(e => e.date >= TODAY_STR)
     .slice().sort((x, y) => (x.date < y.date ? -1 : 1))[0];
@@ -42,7 +42,7 @@ function renderCounters() {
     el.textContent = v > 0 ? v : (v === 0 ? "今天" : "已过");
     if (v <= 7 && v > 0) document.querySelector(id).classList.add("soon");
   };
-  box("#c-cet", c6);
+  box("#c-exam", ck);
   box("#c-fin", fn);
 }
 
@@ -55,21 +55,6 @@ function currentPhase() {
 function todayTasks() {
   const ph = currentPhase();
   if (!ph) return { tasks: [], note: "计划区间是 2026-11-17 到 2027-01-10。今天不在区间内，改 data.js 里的阶段日期即可。" };
-
-  /* 阶段 B：六级考试当天 */
-  if (ph.id === "B") {
-    return {
-      note: "今天只做一件事：把六级考完。上午别做新题，让耳朵和眼睛醒过来就行。",
-      tasks: [
-        { t: "09:00-10:20", name: "过作文模板", detail: "只看自己写过的 5 篇，背 3 个开头 + 3 个结尾。不写新作文。" },
-        { t: "10:30-11:20", name: "听力热身", detail: "一段真题讲座，只听不做题，让耳朵熟悉语速。" },
-        { t: "12:00-13:30", name: "吃饭 + 睡 20 分钟", detail: "别喝太多水，下午 130 分钟没法上厕所。" },
-        { t: "14:00-14:30", name: "到考场", detail: "准考证、身份证、耳机、2B 铅笔、黑色签字笔。14:30 之后不得入场。" },
-        { t: "15:00-17:25", name: "考试", detail: "顺序：写作 30′ → 听力 30′ → 阅读 40′ → 翻译 30′。听力结束立刻收答题卡，别拖。" },
-        { t: "19:00-21:00", name: "什么都不做", detail: "六级到此为止。今晚不看期末，明天再开始。" },
-      ],
-    };
-  }
 
   /* 阶段 E：考试周 */
   if (ph.id === "E") {
@@ -107,39 +92,23 @@ function todayTasks() {
     return { note: `${blk.round}第 ${off + 1} 天。${ph.goal}`, tasks };
   }
 
-  /* 阶段 A：六级 + 铺底 */
-  const wd = TODAY.getDay();
-  const isMock = MOCK_DAYS.includes(TODAY_STR);
-  const dayPlan = (typeof CET6_DAILY !== "undefined") ? CET6_DAILY[TODAY_STR] : null;
-  const dayFocus = dayPlan && dayPlan.focus ? dayPlan.focus : "";
-  let tasks;
-  if (dayPlan) {
-    tasks = dayPlan.tasks.map(x => ({ ...x }));
-  } else if (isMock) {
-    tasks = [
-      { t: "09:00-10:00", name: "本周错题回看", detail: "只翻错题，不做新题。" },
-      { t: "10:10-11:40", name: "作文 + 翻译", detail: "各写一篇，限时。" },
-      { t: "15:00-17:25", name: "全真模考", detail: "130 分钟，按考试顺序。手机放远，中途不查词。" },
-      { t: "19:00-20:30", name: "模考复盘", detail: "算分、标出每个失分点属于哪种错（没听懂 / 定位错 / 时间不够）。" },
-    ];
-  } else if (wd === 0 || wd === 6) {
-    tasks = CET6_WEEKEND.map(x => ({ ...x }));
-  } else {
-    tasks = CET6_WEEKDAY.map(x => ({ ...x }));
+  /* 阶段 A：和 C/D 用同一套科目块，额外挂一条午休网课副线 */
+  const ablk = BLOCKS.find(b => inRange(TODAY_STR, b.from, b.to));
+  if (!ablk) {
+    return {
+      note: "今天没有排科目块，属于缓冲日。补上前面没完成的那科，或者干脆休息。",
+      tasks: [{ t: "19:00-21:00", name: "补欠账 / 休息", detail: "哪科的一页框架还没写，今天补哪科。都写完了就休息。" }],
+    };
   }
-
-  /* 期末铺底：模考日不加（免得挤掉六级）；铺底排到 12/11 为止，12/12 是六级考试 */
-  const fo = FOUNDATION.find(f => inRange(TODAY_STR, f.from, f.to));
-  const skipFoundation = isMock || TODAY_STR > "2026-12-11";
-  if (fo && !skipFoundation) {
-    const fday = fo.days ? fo.days[daysBetween(fo.from, TODAY_STR)] : null;
-    tasks.push({ t: "21:00-21:50", name: `期末铺底 · ${fo.subject}`, detail: fday || fo.task });
-  }
-
-  let note = dayFocus || "六级冲刺期：六级为主，期末只铺底。今天六级的事做完，期末那 50 分钟尽力就行。";
-  if (!dayPlan && TODAY_STR === "2026-12-01") note += "　另外：今天 9 点起可以打印六级笔试准考证了。";
-
-  return { note, tasks };
+  const aoff = daysBetween(ablk.from, TODAY_STR);
+  const aday = ablk.days[Math.min(aoff, ablk.days.length - 1)];
+  const atasks = [
+    { t: ablk.extraT || "12:10-12:40", name: ablk.extra ? "副线 · 电工网课" : "错题回看", detail: ablk.extra || "昨天错的那几道，只看不做，回忆思路。" },
+    { t: ablk.slot || "19:00-21:30", name: `${ablk.subject} · ${ablk.round}`, detail: aday.task },
+    { t: "21:30-21:50", name: "留一页纸", detail: "合上书，写今天这节的一页框架。写不出就是没懂，明天第一件事补它。" },
+  ];
+  atasks.sort((a, b) => (a.t < b.t ? -1 : a.t > b.t ? 1 : 0));
+  return { note: `${ablk.round}第 ${aoff + 1} 天。${ph.goal}`, tasks: atasks };
 }
 
 /* ---------- 渲染今日 ---------- */
@@ -196,9 +165,6 @@ function renderToday() {
   const ok = done.filter(i => i < total).length;
   document.getElementById("bar").style.width = total ? `${(ok / total) * 100}%` : "0";
   document.getElementById("prog-text").textContent = `${ok} / ${total}`;
-
-  const mock = MOCK_DAYS.includes(TODAY_STR);
-  document.getElementById("card-mock").style.display = mock ? "block" : "none";
 }
 
 /* ---------- 渲染全程 ---------- */
@@ -216,36 +182,6 @@ function renderPlan() {
       <div class="gl">${p.goal}</div>
     </div>`;
   }).join("");
-
-  /* 六级 25 天逐日表 */
-  const cetWrap = document.getElementById("cet6list");
-  if (cetWrap && typeof CET6_DAILY !== "undefined") {
-    const WEEKS = [
-      ["第 1 周 · 摸底 + 听力入门", "2026-11-17", "2026-11-22"],
-      ["第 2 周 · 讲座专项", "2026-11-23", "2026-11-29"],
-      ["第 3 周 · 阅读提速 + 作文定型", "2026-11-30", "2026-12-06"],
-      ["第 4 周 · 只保温不做新题", "2026-12-07", "2026-12-12"],
-    ];
-    const WD2 = ["日", "一", "二", "三", "四", "五", "六"];
-    cetWrap.innerHTML = WEEKS.map(([label, a, b]) => {
-      const days = Object.keys(CET6_DAILY).filter(k => k >= a && k <= b).sort();
-      const body = days.map(k => {
-        const dt = new Date(k + "T00:00:00");
-        const cls = k === TODAY_STR ? " now" : (k < TODAY_STR ? " past" : "");
-        const items = CET6_DAILY[k].tasks
-          .map(t => `<li><b>${t.t}</b>　${t.name}</li>`).join("");
-        return `<div class="cd${cls}">
-          <div class="ch">${dt.getMonth() + 1}/${dt.getDate()} 周${WD2[dt.getDay()]}
-            ${k === TODAY_STR ? '<span class="nowtag">今天</span>' : ""}</div>
-          <div class="cf">${CET6_DAILY[k].focus}</div>
-          <ul class="ct">${items}</ul>
-        </div>`;
-      }).join("");
-      const open = TODAY_STR >= a && TODAY_STR <= b ? " open" : "";
-      return `<details class="wk"${open}><summary><span class="lb">${label}</span><span class="rg">${a.slice(5).replace("-", "/")} – ${b.slice(5).replace("-", "/")}</span></summary>
-        ${body}</details>`;
-    }).join("");
-  }
 
   /* 科目块 */
   const wrap = document.getElementById("blocks");
@@ -491,22 +427,6 @@ function renderSubjects() {
   bindTrack();
 }
 
-/* ---------- 六级分项对照 ---------- */
-function renderCET6Parts() {
-  const box = document.getElementById("cetparts");
-  if (!box || typeof CET6_PARTS === "undefined") return;
-  box.innerHTML = `
-    <div class="cp-total">六级总分 ${CET6_TOTAL.full}　·　你四级 ${CET6_TOTAL.lv4}　·　目标 ${CET6_TOTAL.goal}</div>
-    <table class="cpt">
-      <thead><tr><th>分项</th><th>满分</th><th>四级</th><th>六级目标</th></tr></thead>
-      <tbody>${CET6_PARTS.map(p => `<tr>
-        <td class="cpk">${p.k}</td><td>${p.full}</td>
-        <td>${p.lv4 === null ? `<span class="cpm">${p.lv4r}</span>` : p.lv4}</td>
-        <td class="cpg">${p.goal}</td></tr>`).join("")}</tbody>
-    </table>
-    <div class="cp-acts">${CET6_PARTS.map(p => `<div class="cpa"><b>${p.k}</b>${p.act}</div>`).join("")}</div>`;
-}
-
 /* ---------- 备份：导出 / 导入 ---------- */
 function exportProgress() {
   const all = {};
@@ -580,7 +500,6 @@ function bindTabs() {
 renderCounters();
 renderToday();
 renderPlan();
-renderCET6Parts();
 renderSubjects();
 renderRules();
 bindTabs();
