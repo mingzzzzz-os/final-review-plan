@@ -82,7 +82,7 @@ function todayTasks() {
     const off = daysBetween(blk.from, TODAY_STR);
     const day = blk.days[Math.min(off, blk.days.length - 1)];
     const tasks = [
-      { t: "12:10-12:40", name: `${blk.subject} · 错题回看`, detail: "昨天错的那几道，只看不做，回忆思路。" },
+      { t: "12:10-12:40", name: blk.extraName || (blk.extra ? "副线" : `${blk.subject} · 错题回看`), detail: blk.extra || "昨天错的那几道，只看不做，回忆思路。" },
       { t: "19:00-21:30", name: `${blk.subject} · ${blk.round}`, detail: day.task },
       { t: "21:30-21:50", name: "留一页纸", detail: "合上书，写今天这节的一页框架。写不出就是没懂，明天第一件事补它。" },
     ];
@@ -103,7 +103,7 @@ function todayTasks() {
   const aoff = daysBetween(ablk.from, TODAY_STR);
   const aday = ablk.days[Math.min(aoff, ablk.days.length - 1)];
   const atasks = [
-    { t: ablk.extraT || "12:10-12:40", name: ablk.extra ? "副线 · 电工网课" : "错题回看", detail: ablk.extra || "昨天错的那几道，只看不做，回忆思路。" },
+    { t: ablk.extraT || "12:10-12:40", name: ablk.extraName || (ablk.extra ? "副线" : "错题回看"), detail: ablk.extra || "昨天错的那几道，只看不做，回忆思路。" },
     { t: ablk.slot || "19:00-21:30", name: `${ablk.subject} · ${ablk.round}`, detail: aday.task },
     { t: "21:30-21:50", name: "留一页纸", detail: "合上书，写今天这节的一页框架。写不出就是没懂，明天第一件事补它。" },
   ];
