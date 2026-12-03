@@ -366,11 +366,13 @@ function trackHTML(t, showNote) {
   }
 
   const body = t.groups.map((g, gi) => {
+    const gk = gkOf(t.id, gi);
     const gd = g.items.filter((it, ii) => stOf(t, gi, ii, it) === "d").length;
     const gs = g.items.filter((it, ii) => stOf(t, gi, ii, it) === "s").length;
     const rows = g.items.map((it, ii) => {
       const st = stOf(t, gi, ii, it);
-      const cls = (st === "d" ? "done" : st === "s" ? "skip" : "")
+      /* 每个 class 都要带前导空格：以前写成 "ti"+cls 拼出 "tidone"，done/skip 样式全部失效 */
+      const cls = (st === "d" ? " done" : st === "s" ? " skip" : "")
         + (it.miss ? " miss" : "") + (it.deep ? " deep" : "");
       /* 已看不再打勾：只留灰字 + 细划线，避免整页挂满绿勾 */
       const mk = it.miss ? "✕" : st === "s" ? "⏸" : "";
@@ -379,7 +381,7 @@ function trackHTML(t, showNote) {
         : it.deep
           ? `<span class="tb tbd" title="老师讲得比网课深，看完网课要回雨课堂 PPT 过例题">配课件</span>`
           : "";
-      return `<div class="ti${cls}" data-k="${tkey(t.id, gi, ii)}" title="点一下标已看，再点一下取消">
+      return `<div class="ti${cls}" data-k="${tkey(t.id, gi, ii)}" data-g="${gk}" title="点一下标已看，再点一下取消">
         <span class="mk">${mk}</span>
         <span class="tin">${it.n}${badge}</span>
         ${it.m ? `<span class="tim">${Math.round(it.m)}′</span>` : ""}
@@ -391,7 +393,6 @@ function trackHTML(t, showNote) {
     const gRaw = useEst ? g.items.length * s.est : gAll;
     const gTxt = gRaw >= 1 ? (useEst ? `约 ${hm(gRaw)}` : hm(gRaw)) : "";
     const allSkip = gs === g.items.length;
-    const gk = gkOf(t.id, gi);
     const gOpen = (gk in GOPEN) ? GOPEN[gk] : (gi === firstOpen);
     return `<details class="tg${allSkip ? " allskip" : ""}" data-gk="${gk}"${gOpen ? " open" : ""}>
       <summary>${g.g}<span>${gTxt ? gTxt + " · " : ""}${gd}/${g.items.length}</span></summary>
@@ -442,6 +443,7 @@ function bindTrack() {
       tsk.addEventListener("click", e => {
         e.stopPropagation();
         TS[k] = stateNow() === "s" ? "" : "s";
+        if (row.dataset.g) GOPEN[row.dataset.g] = true;   // 点完保持展开，不然下一眼就找不到这行
         saveTS();
         renderSubjects();
       });
@@ -450,6 +452,7 @@ function bindTrack() {
     /* 整行：已看 ⇄ 未看，点一下划线变灰，再点一下恢复原样 */
     row.addEventListener("click", () => {
       TS[k] = stateNow() === "d" ? "" : "d";
+      if (row.dataset.g) GOPEN[row.dataset.g] = true;
       saveTS();
       renderSubjects();
     });
