@@ -114,15 +114,62 @@ h1 {
 .datebar .day { font-size: 15px; font-weight: 600; }
 .datebar .phase { font-size: 12px; color: var(--soft); }
 
-.phase-note {
-  font-size: 13px;
+/* 阶段说明：默认收起，只留一行标题，别一进来就是一坨字 */
+.phase-note { margin-bottom: 12px; }
+.pn {
+  font-size: 12.5px;
   color: var(--soft);
   background: var(--sand);
   border-radius: 10px;
-  padding: 10px 12px;
-  margin-bottom: 14px;
-  line-height: 1.55;
+  padding: 8px 12px;
+  line-height: 1.6;
 }
+.pn summary {
+  cursor: pointer;
+  list-style: none;
+  color: var(--soft);
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+.pn summary::-webkit-details-marker { display: none; }
+.pn summary::after { content: "展开 ›"; color: var(--mute); font-size: 11.5px; }
+.pn[open] summary::after { content: "收起"; }
+.pn .pnb { margin-top: 8px; border-top: 1px dashed var(--line); padding-top: 8px; }
+
+/* 今日网课清单：已看的划掉，不让她重看一遍 */
+.vbox {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 10px 12px 8px;
+  margin-bottom: 14px;
+  background: #fff;
+}
+.vhead {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--soft);
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 4px;
+}
+.vhead b { font-weight: 600; color: var(--ink); font-size: 12.5px; }
+.vd {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 13px;
+  line-height: 1.9;
+  color: var(--ink);
+}
+.vd .vm { flex: 0 0 12px; color: #C0BBAE; font-size: 11px; }
+.vd .vn { flex: 1; min-width: 0; }
+.vd .vt { color: var(--mute); font-size: 11.5px; font-variant-numeric: tabular-nums; }
+.vd.done .vm { color: var(--ok); }
+.vd.done .vn { color: #A8A294; text-decoration: line-through; text-decoration-thickness: 1px; text-decoration-color: #D8D3C6; }
+.vd.skip .vn { color: #B5B1A6; }
 
 .task {
   display: flex;
@@ -168,6 +215,14 @@ h1 {
   margin-top: 3px;
   line-height: 1.55;
 }
+.task .detail.clamp {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.task.open .detail.clamp { display: block; -webkit-line-clamp: unset; overflow: visible; }
+.task .more { color: var(--orange); margin-left: 4px; white-space: nowrap; }
 .task.done .name { color: var(--mute); text-decoration: line-through; }
 .task.done .detail { color: #B5B1A6; }
 
@@ -269,7 +324,23 @@ h1 {
   font-size: 11px; padding: 2px 8px; border-radius: 20px;
   background: var(--sand); color: var(--soft);
 }
-.subj .why { font-size: 13px; color: var(--soft); margin: 6px 0 10px; }
+.subj .swhy {
+  margin: 10px 0 0;
+  font-size: 12.8px;
+  color: var(--soft);
+  line-height: 1.6;
+}
+.swhy summary {
+  cursor: pointer;
+  list-style: none;
+  color: var(--green);
+  font-size: 12px;
+}
+.swhy summary::-webkit-details-marker { display: none; }
+.swhy summary::after { content: " ›"; }
+.swhy[open] summary::after { content: " ﹀"; }
+.swhy > div { margin-top: 6px; }
+.why { font-size: 13px; color: var(--soft); margin: 6px 0 10px; }
 .subj .row { display: flex; gap: 6px; margin-bottom: 8px; }
 .subj .row .k {
   font-size: 11px; color: var(--soft); flex: 0 0 auto; padding-top: 2px;
@@ -289,6 +360,7 @@ h1 {
   border-radius: 8px; padding: 7px 10px; line-height: 1.55;
   margin-bottom: 10px; word-break: break-all;
 }
+.subj .res b { font-weight: 600; margin-right: 6px; }
 
 /* ---------- 规矩 ---------- */
 .rule {
@@ -325,8 +397,7 @@ nav button .ic { font-size: 19px; line-height: 1; }
 nav button.on { color: var(--green); font-weight: 600; }
 
 .page { display: none; }
-.page.on { display: block; animation: fade .18s ease; }
-@keyframes fade { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+.page.on { display: block; }   /* 不要入场动画：切页会先闪一帧空白，看着像页面坏了 */
 
 /* ---------- 小屏 ---------- */
 @media (max-width: 380px) {

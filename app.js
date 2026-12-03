@@ -89,7 +89,7 @@ function todayTasks() {
     if (ph.id === "D") {
       tasks.push({ t: "碎片时间", name: "过公式表 / 背诵点", detail: "排队、坐车的时候翻一页，不占整块时间。" });
     }
-    return { note: `${blk.round}第 ${off + 1} 天。${ph.goal}`, tasks };
+    return { note: `${blk.round}第 ${off + 1} 天。${ph.goal}`, tasks, vids: vidsOf(day) };
   }
 
   /* 阶段 A：和 C/D 用同一套科目块，额外挂一条午休网课副线 */
@@ -108,7 +108,7 @@ function todayTasks() {
     { t: "21:30-21:50", name: "留一页纸", detail: "合上书，写今天这节的一页框架。写不出就是没懂，明天第一件事补它。" },
   ];
   atasks.sort((a, b) => (a.t < b.t ? -1 : a.t > b.t ? 1 : 0));
-  return { note: `${ablk.round}第 ${aoff + 1} 天。${ph.goal}`, tasks: atasks };
+  return { note: `${ablk.round}第 ${aoff + 1} 天。${ph.goal}`, tasks: atasks, vids: vidsOf(aday) };
 }
 
 /* ---------- 渲染今日 ---------- */
@@ -117,10 +117,14 @@ function renderToday() {
     `${TODAY.getMonth() + 1} 月 ${TODAY.getDate()} 日　${WD[TODAY.getDay()]}`;
 
   const ph = currentPhase();
-  document.getElementById("phase-label").textContent = ph ? `阶段 ${ph.id} · ${ph.name}` : "不在计划区间";
+  document.getElementById("phase-label").textContent = ph
+    ? `阶段 ${ph.id} · ${ph.name.split("·")[0].trim()}`
+    : "不在计划区间";
 
-  const { tasks, note } = todayTasks();
-  document.getElementById("phase-note").textContent = note;
+  const { tasks, note, vids } = todayTasks();
+  document.getElementById("phase-note").innerHTML =
+    `<details class="pn"><summary>今天怎么排的</summary><div class="pnb">${note}</div></details>`;
+  document.getElementById("today-vids").innerHTML = vidsHTML(vids);
 
   const done = getDone(TODAY_STR);
   const list = document.getElementById("task-list");
@@ -142,6 +146,7 @@ function renderToday() {
       const a = +m[1] * 60 + +m[2], b = +m[3] * 60 + +m[4];
       return nowStr >= a && nowStr < b;
     })();
+    const long = (tk.detail || "").length > 96;
     el.innerHTML = `
       <div class="box"></div>
       <div class="body">
@@ -149,8 +154,16 @@ function renderToday() {
           <span class="time">${tk.t || ""}</span>${tk.name}
           ${isNow ? '<span class="nowtag">现在</span>' : ""}
         </div>
-        <div class="detail">${tk.detail || ""}</div>
+        <div class="detail${long ? " clamp" : ""}">${tk.detail || ""}${long ? '<span class="more">展开</span>' : ""}</div>
       </div>`;
+    if (long) {
+      const more = el.querySelector(".more");
+      more.addEventListener("click", ev => {
+        ev.stopPropagation();
+        el.classList.toggle("open");
+        more.textContent = el.classList.contains("open") ? "收起" : "展开";
+      });
+    }
     el.addEventListener("click", () => {
       const cur = getDone(TODAY_STR);
       const idx = cur.indexOf(i);
@@ -237,6 +250,41 @@ function stOf(t, gi, ii, it) {
   if (it.sk) return "s";
   if (it.d) return "d";
   return "";
+}
+
+/* 把 TRACK 的分P拍平成「键 → 条目」，供每日计划反查打卡状态 */
+const VIDIDX = {};
+TRACK.forEach(t => t.groups.forEach((g, gi) => g.items.forEach((it, ii) => {
+  VIDIDX[tkey(t.id, gi, ii)] = { it, t, gi, ii };
+})));
+
+/* 取某一天任务里挂的网课段，带上「已看 / 暂不学 / 未看」状态 */
+function vidsOf(day) {
+  if (!day || !day.vids) return [];
+  return day.vids.map(k => {
+    const v = VIDIDX[k];
+    if (!v) return null;
+    return { k, n: v.it.n, m: v.it.m || 0, st: stOf(v.t, v.gi, v.ii, v.it) };
+  }).filter(Boolean);
+}
+
+function vidsHTML(vids) {
+  if (!vids || !vids.length) return "";
+  const done = vids.filter(v => v.st === "d").length;
+  const left = vids.length - done;
+  const rows = vids.map(v => {
+    const cls = v.st === "d" ? "vd done" : v.st === "s" ? "vd skip" : "vd";
+    const mk = v.st === "d" ? "✓" : v.st === "s" ? "—" : "○";
+    const mm = v.m ? Math.round(v.m) + "′" : "";
+    return `<div class="${cls}"><span class="vm">${mk}</span><span class="vn">${v.n}</span><span class="vt">${mm}</span></div>`;
+  }).join("");
+  const tail = left
+    ? `已看 ${done}／${vids.length}，还剩 ${left} 段`
+    : `已看 ${done}／${vids.length}　今天不用再开视频`;
+  return `<div class="vbox">
+    <div class="vhead"><b>今天的网课</b><span>${tail}</span></div>
+    ${rows}
+  </div>`;
 }
 
 function trackStats(t) {
@@ -327,7 +375,7 @@ function trackHTML(t, showNote) {
         : it.deep
           ? `<span class="tb tbd" title="老师讲得比网课深，看完网课要回雨课堂 PPT 过例题">配课件</span>`
           : "";
-      return `<div class="ti${cls}" data-k="${tkey(t.id, gi, ii)}">
+      return `<div class="ti${cls}" data-k="${tkey(t.id, gi, ii)}" title="点一下标已看，再点一下取消">
         <span class="mk">${mk}</span>
         <span class="tin">${it.n}${badge}</span>
         ${it.m ? `<span class="tim">${Math.round(it.m)}′</span>` : ""}
@@ -375,13 +423,13 @@ function bindTrack() {
     row.addEventListener("click", e => {
       const k = row.dataset.k;
       const isSkipBtn = e.target.classList.contains("tsk");
-      const cur = TS[k] || (row.classList.contains("skip") ? "s" : row.classList.contains("done") ? "d" : "");
+      /* 注意：TS[k] 可能是 ""（显式取消），不能用 || 兜底，否则会退回 class 里的旧状态，表现成「划掉就取消不了」 */
+      const cur = (k in TS) ? TS[k]
+        : (row.classList.contains("skip") ? "s" : row.classList.contains("done") ? "d" : "");
       if (isSkipBtn) {
         TS[k] = cur === "s" ? "" : "s";
-        if (TS[k] === "") delete TS[k];
       } else {
-        if (cur === "d") { delete TS[k]; }
-        else { TS[k] = "d"; }
+        TS[k] = cur === "d" ? "" : "d";
       }
       saveTS();
       renderSubjects();
@@ -415,13 +463,13 @@ function renderSubjects() {
       </div>
       ${agg ? `<div class="sum">${tks.length} 套网课合计 ${agg.est ? "约 " : ""}${hm(agg.need)}　已看 ${hm(agg.done)}　待学 ${hm(agg.left)}</div>` : ""}
       ${tks.length ? `<div class="tkwrap">${tks.map((t, i) => trackHTML(t, i === 0)).join("")}</div>` : ""}
-      <div class="why">${s.why}</div>
-      ${s.res ? `<div class="res">${s.res}</div>` : ""}
+      ${s.res ? `<div class="res"><b>看什么</b>${s.res}</div>` : ""}
       <div class="row">
         <span class="k">必拿</span>
         <span class="klist">${s.key.map(k => `<span>${k}</span>`).join("")}</span>
       </div>
       <div class="trap">易错：${s.trap}</div>
+      <details class="swhy"><summary>为什么这么排</summary><div>${s.why}</div></details>
     </div>`;
   }).join("");
   bindTrack();
