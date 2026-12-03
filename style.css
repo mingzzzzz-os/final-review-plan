@@ -167,7 +167,7 @@ h1 {
 .vd .vm { flex: 0 0 12px; color: #C0BBAE; font-size: 11px; }
 .vd .vn { flex: 1; min-width: 0; }
 .vd .vt { color: var(--mute); font-size: 11.5px; font-variant-numeric: tabular-nums; }
-.vd.done .vm { color: var(--ok); }
+.vd.done .vm { color: #B7B1A2; }
 .vd.done .vn { color: #A8A294; text-decoration: line-through; text-decoration-thickness: 1px; text-decoration-color: #D8D3C6; }
 .vd.skip .vn { color: #B5B1A6; }
 
@@ -584,8 +584,12 @@ nav button.on { color: var(--green); font-weight: 600; }
   text-decoration-color: #B7B1A2;
 }
 .ti.done .tim { color: #BDB7A8; text-decoration: line-through; text-decoration-color: #CFC9BA; }
-.ti.done .mk { color: var(--ok); font-weight: 700; }
-.ti.done .tb { opacity: .55; }
+/* 已看不再出现勾：左边留白，只靠划线和灰字说话 */
+.ti.done .mk { content: none; }
+.ti.done .tin { text-decoration-color: #B3AD9E; }
+.ti.done .tb { opacity: .5; }
+/* 整行点一下就能取消：给一点按下反馈，别让人以为没点着 */
+.ti:active { background: #F2EFE7; }
 
 /* 「没讲 / 配课件看」小角标：一律 9px，轻到不抢视线 */
 .tb {

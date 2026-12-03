@@ -242,6 +242,9 @@ const saveTS = () => { try { localStorage.setItem(TK_KEY, JSON.stringify(TS)); }
 const tkey = (id, gi, ii) => id + ":" + gi + ":" + ii;
 /* 记住哪些清单是展开的，重绘后保持展开，不然勾一节就收起一次 */
 let OPENED = new Set();
+/* 记住每个分组的展开状态：勾一条就整章收起，会看着像页面乱跳 */
+const GOPEN = {};
+const gkOf = (id, gi) => id + "|" + gi;
 
 function stOf(t, gi, ii, it) {
   const k = tkey(t.id, gi, ii);
@@ -274,7 +277,7 @@ function vidsHTML(vids) {
   const left = vids.length - done;
   const rows = vids.map(v => {
     const cls = v.st === "d" ? "vd done" : v.st === "s" ? "vd skip" : "vd";
-    const mk = v.st === "d" ? "✓" : v.st === "s" ? "—" : "○";
+    const mk = v.st === "d" ? "" : v.st === "s" ? "—" : "○";
     const mm = v.m ? Math.round(v.m) + "′" : "";
     return `<div class="${cls}"><span class="vm">${mk}</span><span class="vn">${v.n}</span><span class="vt">${mm}</span></div>`;
   }).join("");
@@ -369,7 +372,8 @@ function trackHTML(t, showNote) {
       const st = stOf(t, gi, ii, it);
       const cls = (st === "d" ? "done" : st === "s" ? "skip" : "")
         + (it.miss ? " miss" : "") + (it.deep ? " deep" : "");
-      const mk = it.miss ? "✕" : st === "d" ? "✓" : st === "s" ? "⏸" : "";
+      /* 已看不再打勾：只留灰字 + 细划线，避免整页挂满绿勾 */
+      const mk = it.miss ? "✕" : st === "s" ? "⏸" : "";
       const badge = it.miss
         ? `<span class="tb tbm" title="老师课上没讲这一章，直接跳过">没讲</span>`
         : it.deep
@@ -387,7 +391,9 @@ function trackHTML(t, showNote) {
     const gRaw = useEst ? g.items.length * s.est : gAll;
     const gTxt = gRaw >= 1 ? (useEst ? `约 ${hm(gRaw)}` : hm(gRaw)) : "";
     const allSkip = gs === g.items.length;
-    return `<details class="tg${allSkip ? " allskip" : ""}"${gi === firstOpen ? " open" : ""}>
+    const gk = gkOf(t.id, gi);
+    const gOpen = (gk in GOPEN) ? GOPEN[gk] : (gi === firstOpen);
+    return `<details class="tg${allSkip ? " allskip" : ""}" data-gk="${gk}"${gOpen ? " open" : ""}>
       <summary>${g.g}<span>${gTxt ? gTxt + " · " : ""}${gd}/${g.items.length}</span></summary>
       ${rows}
     </details>`;
@@ -419,18 +425,31 @@ function bindTrack() {
     });
   });
 
+  document.querySelectorAll(".tg").forEach(d => {
+    const sum = d.querySelector("summary");
+    if (!sum) return;
+    sum.addEventListener("click", () => { GOPEN[d.dataset.gk] = !d.open; });
+  });
+
   document.querySelectorAll(".ti").forEach(row => {
-    row.addEventListener("click", e => {
-      const k = row.dataset.k;
-      const isSkipBtn = e.target.classList.contains("tsk");
-      /* 注意：TS[k] 可能是 ""（显式取消），不能用 || 兜底，否则会退回 class 里的旧状态，表现成「划掉就取消不了」 */
-      const cur = (k in TS) ? TS[k]
-        : (row.classList.contains("skip") ? "s" : row.classList.contains("done") ? "d" : "");
-      if (isSkipBtn) {
-        TS[k] = cur === "s" ? "" : "s";
-      } else {
-        TS[k] = cur === "d" ? "" : "d";
-      }
+    const k = row.dataset.k;
+    const stateNow = () => (k in TS) ? TS[k]
+      : (row.classList.contains("skip") ? "s" : row.classList.contains("done") ? "d" : "");
+
+    /* 右侧 ⏸ 只管「暂不学」，必须拦住冒泡，否则点它会被当成点整行 → 在 d/s 之间来回跳 */
+    const tsk = row.querySelector(".tsk");
+    if (tsk) {
+      tsk.addEventListener("click", e => {
+        e.stopPropagation();
+        TS[k] = stateNow() === "s" ? "" : "s";
+        saveTS();
+        renderSubjects();
+      });
+    }
+
+    /* 整行：已看 ⇄ 未看，点一下划线变灰，再点一下恢复原样 */
+    row.addEventListener("click", () => {
+      TS[k] = stateNow() === "d" ? "" : "d";
       saveTS();
       renderSubjects();
     });
@@ -439,6 +458,7 @@ function bindTrack() {
 
 /* ---------- 渲染科目 ---------- */
 function renderSubjects() {
+  const sy = window.scrollY || 0;
   document.getElementById("subjects").innerHTML = SUBJECTS.map(s => {
     const tks = TRACK.filter(t => t.subject === s.name);
     /* 一门课有多套网课时（电工上＋下），给一行合计 */
@@ -473,6 +493,7 @@ function renderSubjects() {
     </div>`;
   }).join("");
   bindTrack();
+  window.scrollTo(0, sy);
 }
 
 /* ---------- 备份：导出 / 导入 ---------- */
